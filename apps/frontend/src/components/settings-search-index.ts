@@ -1538,6 +1538,7 @@ export const settingsSearchIndex: SettingsSearchEntry[] = [
 			'groups',
 		],
 		adminOnly: true,
+		licenseFeature: 'row-level-security',
 	},
 	{
 		page: '/settings/project/user-groups',

@@ -13,6 +13,7 @@ import {
 	extractWarehouseConfigSummary,
 	extractWarehouseConfigSummaryFromYaml,
 	extractWarehouseConnectionFromYaml,
+	readProjectContext,
 	resolveEnvReferences,
 	rewriteWarehouseConfig,
 	toWarehouseEnvVarName,
@@ -897,6 +898,20 @@ describe('extractRequiredSyncEnvVars', () => {
 		});
 
 		expect(extractRequiredSyncEnvVars(dir)).toEqual(expected);
+	});
+
+	it('reads the routines template from a project config', () => {
+		const dir = createProject({
+			naoConfig: [
+				'project_name: demo',
+				'databases:',
+				'  - name: warehouse',
+				'    type: duckdb',
+				'    templates: [columns, routines]',
+			],
+		});
+
+		expect(readProjectContext(dir).templates).toEqual(['columns', 'routines']);
 	});
 
 	it('includes LLM credentials when a selected template override calls prompt', () => {

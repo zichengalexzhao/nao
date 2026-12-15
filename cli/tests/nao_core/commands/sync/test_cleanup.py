@@ -155,7 +155,6 @@ class TestCleanupStalePaths:
 
         assert removed == 0
 
-    # Approved plan for getnao/nao#1821: cleanup removes dropped routines and keeps files when a listing fails.
     def test_removes_dropped_routine_directory(self, db_path: Path):
         schema_path = db_path / "schema=public"
         (schema_path / "routine=add_tax").mkdir(parents=True)

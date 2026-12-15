@@ -526,7 +526,6 @@ class BaseSyncIntegrationTests:
         assert spec.another_table in state.synced_tables[spec.another_schema]
 
     # ── routines ─────────────────────────────────────────────────────
-    # Approved plan for getnao/nao#1821: the opt-in `routines` template writes procedures and functions.
 
     def test_sync_writes_routines(self, tmp_path_factory, db_config, spec):
         if not spec.routines:
@@ -550,11 +549,13 @@ class BaseSyncIntegrationTests:
         conn = db_config.connect()
         try:
             conn.raw_sql(create)
+            conn.con.commit()
             _, base = self._sync_routines(output, db_config, spec)
             definition = base / "routine=short_lived" / "definition.md"
             assert "short-lived body" in definition.read_text()
 
             conn.raw_sql(drop)
+            conn.con.commit()
             state, _ = self._sync_routines(output, db_config, spec)
             cleanup_stale_paths(state)
         finally:

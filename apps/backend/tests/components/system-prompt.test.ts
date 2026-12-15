@@ -177,7 +177,6 @@ describe('SystemPrompt context structure', () => {
 		expect(markdown).not.toContain('`ai_summary.md`');
 	});
 
-	// Approved plan for getnao/nao#1821: the prompt names the routine folders only when the option is on.
 	it.each([
 		{ templates: undefined, isNamed: false },
 		{ templates: [], isNamed: false },

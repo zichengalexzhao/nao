@@ -144,6 +144,7 @@ class MysqlConfig(DatabaseConfig):
         """).fetchall()  # type: ignore[union-attr]
         arguments: dict[tuple[str, str], list[str]] = {}
         for name, routine_type, mode, parameter, data_type in parameters:
+            mode = mode if _text(routine_type) == "PROCEDURE" else None
             arguments.setdefault((name, routine_type), []).append(
                 " ".join(_text(part) for part in (mode, parameter, data_type) if part)
             )

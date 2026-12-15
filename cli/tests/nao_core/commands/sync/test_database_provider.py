@@ -271,7 +271,7 @@ class TestSelectSkipsCleanup:
 
 
 class TestSyncRoutines:
-    """Approved plan for getnao/nao#1821: an opt-in `routines` template writes one file per procedure or function."""
+    """An opt-in `routines` template writes one file per procedure or function."""
 
     def test_writes_one_file_per_routine_name(self, tmp_path: Path):
         with patch.object(DuckDBConfig, "get_routines", return_value=ROUTINES):

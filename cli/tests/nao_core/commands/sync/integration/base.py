@@ -13,7 +13,9 @@ from pathlib import Path
 import pytest
 from rich.progress import Progress
 
+from nao_core.commands.sync.cleanup import cleanup_stale_paths
 from nao_core.commands.sync.providers.databases.provider import sync_database
+from nao_core.config.databases.base import DatabaseTemplate
 
 DML_DIR = Path(__file__).parent / "dml"
 
@@ -190,6 +192,13 @@ class SyncTestSpec:
     # Set to None to skip the exclude_columns integration test for this provider.
     excluded_column_name: str | None = "email"
 
+    # Routine names of the primary schema, each with strings its definition.md must hold.
+    # Leave empty for providers that do not list routines.
+    routines: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+    # Statements creating and dropping a routine named `short_lived`, whose SQL holds `short-lived body`
+    short_lived_routine: tuple[str, str] | None = None
+
     @property
     def effective_filter_schema(self) -> str:
         return self.filter_schema or self.primary_schema
@@ -205,6 +214,12 @@ class BaseSyncIntegrationTests:
     EXPECTED_TABLE_FILES = ["annotations.md", "columns.md", "preview.md", "profiling.md", "query_history.md"]
 
     # ── helpers ──────────────────────────────────────────────────────
+
+    def _sync_routines(self, output: Path, config, spec: SyncTestSpec):
+        config = config.model_copy(update={"templates": [*config.templates, DatabaseTemplate.ROUTINES]})
+        with Progress(transient=True) as progress:
+            state = sync_database(config, output, progress)
+        return state, self._base_path(output, config, spec)
 
     def _base_path(self, output: Path, config, spec: SyncTestSpec) -> Path:
         return self._schema_path(output, config, spec, spec.primary_schema)
@@ -232,6 +247,8 @@ class BaseSyncIntegrationTests:
             assert table_dir.is_dir()
             files = sorted(f.name for f in table_dir.iterdir())
             assert files == sorted(self.EXPECTED_TABLE_FILES)
+
+        assert not list(base.glob("routine=*"))
 
         # "another" schema was NOT synced (only when provider has one)
         if spec.another_schema:
@@ -507,3 +524,41 @@ class BaseSyncIntegrationTests:
         assert spec.users_table in state.synced_tables[spec.primary_schema]
         assert spec.orders_table in state.synced_tables[spec.primary_schema]
         assert spec.another_table in state.synced_tables[spec.another_schema]
+
+    # ── routines ─────────────────────────────────────────────────────
+    # Approved plan for getnao/nao#1821: the opt-in `routines` template writes procedures and functions.
+
+    def test_sync_writes_routines(self, tmp_path_factory, db_config, spec):
+        if not spec.routines:
+            pytest.skip("Provider does not list routines")
+
+        state, base = self._sync_routines(tmp_path_factory.mktemp("routines"), db_config, spec)
+
+        assert sorted(path.name for path in base.glob("routine=*")) == sorted(f"routine={n}" for n in spec.routines)
+        for name, expected_strings in spec.routines.items():
+            content = (base / f"routine={name}" / "definition.md").read_text()
+            for expected in expected_strings:
+                assert expected in content
+        assert state.tables_synced == spec.primary_table_count
+
+    def test_dropped_routine_is_removed(self, tmp_path_factory, db_config, spec):
+        if not spec.short_lived_routine:
+            pytest.skip("Provider does not list routines")
+
+        create, drop = spec.short_lived_routine
+        output = tmp_path_factory.mktemp("dropped_routine")
+        conn = db_config.connect()
+        try:
+            conn.raw_sql(create)
+            _, base = self._sync_routines(output, db_config, spec)
+            definition = base / "routine=short_lived" / "definition.md"
+            assert "short-lived body" in definition.read_text()
+
+            conn.raw_sql(drop)
+            state, _ = self._sync_routines(output, db_config, spec)
+            cleanup_stale_paths(state)
+        finally:
+            conn.disconnect()
+
+        assert not definition.parent.exists()
+        assert (base / f"table={spec.users_table}").is_dir()

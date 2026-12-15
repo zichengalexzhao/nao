@@ -37,6 +37,12 @@ class DatabaseSyncState:
     synced_columns: dict[str, dict[str, list[dict[str, Any]]]] = field(default_factory=dict)
     """Column metadata keyed by schema and table"""
 
+    synced_routines: dict[str, set[str]] = field(default_factory=dict)
+    """Dict mapping schema names to sets of routine folder names that were written"""
+
+    unlisted_routine_schemas: set[str] = field(default_factory=set)
+    """Schemas whose routines could not be listed, so their routine folders are kept"""
+
     schemas_synced: int = 0
     """Count of schemas synced"""
 
@@ -60,6 +66,16 @@ class DatabaseSyncState:
         if columns is not None:
             self.synced_columns.setdefault(schema, {})[table] = columns
         self.tables_synced += 1
+
+    def add_routine(self, schema: str, routine: str) -> None:
+        """Record that a routine was synced.
+
+        Args:
+            schema: The schema/dataset name
+            routine: The routine folder name
+        """
+        self.synced_schemas.add(schema)
+        self.synced_routines.setdefault(schema, set()).add(routine)
 
     def add_schema(self, schema: str) -> None:
         """Record that a schema was synced (even if empty).
@@ -110,6 +126,7 @@ def cleanup_stale_paths(state: DatabaseSyncState, verbose: bool = False) -> int:
 
     This function cleans up:
     - Table directories that no longer exist in the source
+    - Routine directories that no longer exist, unless their schema's routines could not be listed
     - Schema directories that no longer exist or have no tables
 
     Args:
@@ -131,7 +148,7 @@ def cleanup_stale_paths(state: DatabaseSyncState, verbose: bool = False) -> int:
 
     # Remove schemas that weren't synced
     for schema_name, schema_path in existing_schemas.items():
-        if schema_name not in state.synced_schemas:
+        if schema_name not in state.synced_schemas | state.unlisted_routine_schemas:
             if verbose:
                 console.print(f"  [dim red]removing stale schema:[/dim red] {schema_name}")
             shutil.rmtree(schema_path)
@@ -151,6 +168,18 @@ def cleanup_stale_paths(state: DatabaseSyncState, verbose: bool = False) -> int:
                 if verbose:
                     console.print(f"  [dim red]removing stale table:[/dim red] {schema_name}.{table_name}")
                 shutil.rmtree(table_path)
+                removed_count += 1
+
+        if schema_name in state.unlisted_routine_schemas:
+            continue
+
+        synced_routines_for_schema = state.synced_routines.get(schema_name, set())
+        for routine_path in schema_path.glob("routine=*"):
+            routine_name = routine_path.name.removeprefix("routine=")
+            if routine_path.is_dir() and routine_name not in synced_routines_for_schema:
+                if verbose:
+                    console.print(f"  [dim red]removing stale routine:[/dim red] {schema_name}.{routine_name}")
+                shutil.rmtree(routine_path)
                 removed_count += 1
 
     return removed_count

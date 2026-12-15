@@ -6,8 +6,10 @@ from io import StringIO
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import duckdb
 import pytest
 from rich.console import Console
+from rich.progress import Progress
 
 from nao_core.commands.sync.cleanup import DatabaseSyncState
 from nao_core.commands.sync.providers.databases.provider import (
@@ -15,8 +17,10 @@ from nao_core.commands.sync.providers.databases.provider import (
     _fetch_query_history,
     _matches_selection,
     _query_history_dialect,
+    sync_database,
 )
 from nao_core.config.base import NaoConfig
+from nao_core.config.databases.base import Routine
 from nao_core.config.databases.column_catalog import column_catalog_path, load_column_catalog
 from nao_core.config.databases.duckdb import DuckDBConfig
 from nao_core.config.databases.oracle import OracleConfig
@@ -26,6 +30,11 @@ from nao_core.ui import UI
 PROVIDER_MODULE = "nao_core.commands.sync.providers.databases.provider"
 COLUMNS_TEMPLATES = [MagicMock(value="columns")]
 QUERY_HISTORY_SQL = "SELECT q AS query_text FROM logs"
+ROUTINES = [
+    Routine("add_tax", "function", "amount INTEGER", "integer", "Adds tax", "SELECT amount * 2"),
+    Routine("add_tax", "function", "amount TEXT", "text", None, None),
+    Routine("purge/all", "procedure", "", None, None, "DELETE FROM logs"),
+]
 
 
 class TestDatabaseSyncProvider:
@@ -261,6 +270,61 @@ class TestSelectSkipsCleanup:
         assert mock_sync_database.call_args.kwargs.get("select") == ["analytics.orders"]
 
 
+class TestSyncRoutines:
+    """Approved plan for getnao/nao#1821: an opt-in `routines` template writes one file per procedure or function."""
+
+    def test_writes_one_file_per_routine_name(self, tmp_path: Path):
+        with patch.object(DuckDBConfig, "get_routines", return_value=ROUTINES):
+            state, schema_path = _sync_routines(tmp_path, tables=["orders"])
+
+        assert sorted(path.name for path in schema_path.glob("routine=*")) == ["routine=add_tax", "routine=purge_all"]
+        content = (schema_path / "routine=add_tax" / "definition.md").read_text()
+        for expected in (
+            "## function add_tax(amount INTEGER)",
+            "## function add_tax(amount TEXT)",
+            "**Returns:** `integer`",
+            "Adds tax",
+            "SELECT amount * 2",
+            "The SQL is not readable",
+        ):
+            assert expected in content
+        assert "## procedure purge/all()" in (schema_path / "routine=purge_all" / "definition.md").read_text()
+        assert state.tables_synced == 1
+
+    @pytest.mark.parametrize(
+        ("filters", "select"),
+        [
+            ({"include": ["main.add_*"]}, None),
+            ({"exclude": ["main.purge*"]}, None),
+            ({}, ["main.add_tax"]),
+        ],
+    )
+    def test_include_exclude_and_select_apply_to_routines(
+        self, tmp_path: Path, filters: dict, select: list[str] | None
+    ):
+        with patch.object(DuckDBConfig, "get_routines", return_value=ROUTINES):
+            _, schema_path = _sync_routines(tmp_path, select=select, **filters)
+
+        assert [path.name for path in schema_path.glob("routine=*")] == ["routine=add_tax"]
+
+    def test_routines_are_not_listed_unless_configured(self, tmp_path: Path):
+        with patch.object(DuckDBConfig, "get_routines", return_value=ROUTINES) as get_routines:
+            _, schema_path = _sync_routines(tmp_path, tables=["orders"], templates=["columns"])
+
+        get_routines.assert_not_called()
+        assert not list(schema_path.glob("routine=*"))
+
+    def test_failed_listing_is_reported_and_recorded(self, tmp_path: Path):
+        with (
+            patch.object(DuckDBConfig, "get_routines", side_effect=RuntimeError("permission denied")),
+            _captured_console() as (_, output),
+        ):
+            state, _ = _sync_routines(tmp_path, tables=["orders"])
+
+        assert "main" in state.unlisted_routine_schemas
+        assert "Keeping previous routines of main: permission denied" in " ".join(output.getvalue().split())
+
+
 class TestFetchQueryHistoryFiltering:
     """Verify that exclude patterns are applied after fetching query history."""
 
@@ -324,6 +388,19 @@ def _database(name: str, database_name: str | None = None, **attributes) -> Magi
 
 def _duckdb_database(name: str) -> MagicMock:
     return _database(name, name, type="duckdb", templates=COLUMNS_TEMPLATES)
+
+
+def _sync_routines(
+    tmp_path: Path, tables: list[str] | None = None, select: list[str] | None = None, **config
+) -> tuple[DatabaseSyncState, Path]:
+    with duckdb.connect(str(tmp_path / "shop.duckdb")) as connection:
+        for table in tables or []:
+            connection.execute(f"CREATE TABLE {table} (id INTEGER)")
+    config.setdefault("templates", ["columns", "routines"])
+    db = DuckDBConfig(name="shop", path=str(tmp_path / "shop.duckdb"), **config)
+    with Progress(transient=True) as progress:
+        state = sync_database(db, tmp_path / "databases", progress, select=select)
+    return state, state.db_path / "schema=main"
 
 
 def _duckdb_with_history(**overrides) -> DuckDBConfig:

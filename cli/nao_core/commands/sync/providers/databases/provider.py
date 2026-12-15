@@ -40,6 +40,7 @@ from nao_core.config.databases.base import (
     DatabaseTemplate,
     ProfilingRefreshPolicy,
     RefreshConfig,
+    Routine,
 )
 from nao_core.config.databases.column_catalog import (
     catalog_columns,
@@ -382,6 +383,17 @@ def sync_database(
 
         db_config.prepare_sync_metadata(conn, schema_tables, pool)
 
+        # Listed before the table renders start, which share this connection across threads.
+        schema_routines: dict[str, dict[str, list[Routine]]] = {}
+        if DatabaseTemplate.ROUTINES in db_config.templates:
+            state.unlisted_routine_schemas.update(failed_schemas)
+            for schema in schema_tables:
+                try:
+                    schema_routines[schema] = _list_routines(db_config, conn, schema, select)
+                except Exception as e:
+                    UI.print(f"  [yellow]⚠[/yellow] [dim]Keeping previous routines of[/dim] {schema}: {_fmt_error(e)}")
+                    state.unlisted_routine_schemas.add(schema)
+
         usage_stats: dict[str, TableUsageStats] = {}
         if has_query_history and raw_queries and selected_tables:
             usage_stats = compute_table_usage(
@@ -404,7 +416,9 @@ def sync_database(
                 and (not select or _matches_selection(schema, sv["name"], select))
             ]
 
-            if not tables and not semantic_views:
+            routines = schema_routines.get(schema, {})
+
+            if not tables and not semantic_views and not routines:
                 progress.update(schema_task, advance=1)
                 continue
 
@@ -466,6 +480,16 @@ def sync_database(
                     state.add_table(schema, sv["name"])
                 UI.print(f"  [green]✓ {schema}[/green] [dim]— {len(semantic_views)} semantic views synced[/dim]")
 
+            if routines:
+                for folder_name, signatures in routines.items():
+                    routine_path = schema_path / f"routine={folder_name}"
+                    routine_path.mkdir(parents=True, exist_ok=True)
+                    (routine_path / "definition.md").write_text(
+                        with_generated_marker(_routine_markdown(signatures)), encoding="utf-8"
+                    )
+                    state.add_routine(schema, folder_name)
+                UI.print(f"  [green]✓ {schema}[/green] [dim]— {len(routines)} routines synced[/dim]")
+
             progress.update(schema_task, advance=1)
 
         if total_errors:
@@ -489,6 +513,42 @@ def sync_database(
         wait(pending)
         db_config.clear_sync_metadata()
         conn.disconnect()
+
+
+def _list_routines(
+    db_config: AnyDatabaseConfig, conn: BaseBackend, schema: str, select: list[str] | None
+) -> dict[str, list[Routine]]:
+    """Group a schema's selected routines by folder name, so that overloads share one file."""
+    folders: dict[str, list[Routine]] = {}
+    folder_names: dict[str, str] = {}
+    for routine in db_config.get_routines(conn, schema):
+        if not db_config.matches_pattern(schema, routine.name):
+            continue
+        if select and not _matches_selection(schema, routine.name, select):
+            continue
+        # Quoted identifiers may hold characters that paths cannot, and macOS and Windows ignore case.
+        folder_name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", routine.name)
+        folder_name = folder_names.setdefault(folder_name.casefold(), folder_name)
+        folders.setdefault(folder_name, []).append(routine)
+    return folders
+
+
+def _routine_markdown(signatures: list[Routine]) -> str:
+    parts = [
+        f"# {signatures[0].name}\n",
+        "A stored procedure or function. Read it to understand how data is computed.\n",
+    ]
+    for routine in signatures:
+        parts.append(f"## {routine.kind} {routine.name}({routine.arguments or ''})\n")
+        if routine.return_type:
+            parts.append(f"**Returns:** `{routine.return_type}`\n")
+        if routine.comment:
+            parts.append(f"{routine.comment}\n")
+        if routine.definition:
+            parts.append(f"```sql\n{routine.definition.strip()}\n```\n")
+        else:
+            parts.append("_The SQL is not readable: the database user may lack permission, or it is encrypted._\n")
+    return "\n".join(parts)
 
 
 @dataclass

@@ -10,7 +10,7 @@ from nao_core.ui import ask_text
 if TYPE_CHECKING:
     from ibis import BaseBackend
 
-from .base import DatabaseConfig
+from .base import DatabaseConfig, Routine
 from .context import DatabaseContext
 from .ssh_tunnel import SSHTunnelConfig, connect_through_ssh_tunnel
 
@@ -134,6 +134,38 @@ class MysqlConfig(DatabaseConfig):
     def create_context(self, conn: BaseBackend, schema: str, table_name: str) -> MysqlDatabaseContext:
         return MysqlDatabaseContext(conn, schema, table_name)
 
+    def get_routines(self, conn: BaseBackend, schema: str) -> list[Routine]:
+        schema_literal = "'" + schema.replace("'", "''") + "'"
+        parameters = conn.raw_sql(f"""
+            SELECT SPECIFIC_NAME, ROUTINE_TYPE, PARAMETER_MODE, PARAMETER_NAME, DTD_IDENTIFIER
+            FROM information_schema.PARAMETERS
+            WHERE SPECIFIC_SCHEMA = {schema_literal} AND ORDINAL_POSITION > 0
+            ORDER BY ORDINAL_POSITION
+        """).fetchall()  # type: ignore[union-attr]
+        arguments: dict[tuple[str, str], list[str]] = {}
+        for name, routine_type, mode, parameter, data_type in parameters:
+            arguments.setdefault((name, routine_type), []).append(
+                " ".join(_text(part) for part in (mode, parameter, data_type) if part)
+            )
+
+        routines = conn.raw_sql(f"""
+            SELECT ROUTINE_NAME, ROUTINE_TYPE, DTD_IDENTIFIER, ROUTINE_COMMENT, ROUTINE_DEFINITION
+            FROM information_schema.ROUTINES
+            WHERE ROUTINE_SCHEMA = {schema_literal}
+            ORDER BY ROUTINE_NAME, ROUTINE_TYPE
+        """).fetchall()  # type: ignore[union-attr]
+        return [
+            Routine(
+                name=name,
+                kind=_text(routine_type).lower(),
+                arguments=", ".join(arguments.get((name, routine_type), [])),
+                return_type=_text(return_type) if return_type else None,
+                comment=_text(comment) if comment else None,
+                definition=_text(definition) if definition else None,
+            )
+            for name, routine_type, return_type, comment, definition in routines
+        ]
+
     def check_connection(self) -> tuple[bool, str]:
         """Test connectivity to MySQL."""
         conn = None
@@ -151,3 +183,8 @@ class MysqlConfig(DatabaseConfig):
         finally:
             if conn is not None:
                 conn.disconnect()
+
+
+def _text(value: str | bytes) -> str:
+    """Some MySQL servers return information_schema text columns as binary."""
+    return value.decode() if isinstance(value, bytes) else value

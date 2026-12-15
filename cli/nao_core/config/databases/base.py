@@ -5,7 +5,7 @@ import re
 import warnings
 from abc import ABC, abstractmethod
 from enum import Enum
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import questionary
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -67,6 +67,7 @@ class DatabaseTemplate(str, Enum):
     PROFILING = "profiling"
     AI_SUMMARY = "ai_summary"
     QUERY_HISTORY = "query_history"
+    ROUTINES = "routines"
 
 
 DEFAULT_DATABASE_TEMPLATES = [
@@ -77,6 +78,17 @@ DEFAULT_DATABASE_TEMPLATES = [
 
 # Backward-compatible alias
 DatabaseAccessor = DatabaseTemplate
+
+
+class Routine(NamedTuple):
+    """One signature of a stored procedure or function."""
+
+    name: str
+    kind: str
+    arguments: str | None
+    return_type: str | None
+    comment: str | None
+    definition: str | None
 
 
 class ProfilingRefreshPolicy(str, Enum):
@@ -146,7 +158,9 @@ class DatabaseConfig(BaseModel, ABC):
         description=(
             "Which default templates to render per table "
             "(e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). "
-            "Defaults to ['columns', 'preview']; an empty list uses this default."
+            "Defaults to ['columns', 'preview']; an empty list uses this default. "
+            "'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold "
+            "secrets and is readable by groups limited only by column."
         ),
     )
     query_history_days: int | None = Field(
@@ -381,6 +395,13 @@ class DatabaseConfig(BaseModel, ABC):
 
     def get_semantic_views(self, conn: "BaseBackend", schema: str) -> list[dict[str, str]]:
         """Fetch semantic views for a schema. Override in subclasses that support semantic views."""
+        return []
+
+    def get_routines(self, conn: "BaseBackend", schema: str) -> list[Routine]:
+        """Fetch the user-written procedures and functions of a schema, one entry per signature.
+
+        Raise when they cannot be listed, so that sync keeps the files it wrote before.
+        """
         return []
 
     def get_query_history_sql(self, days: int) -> str | None:

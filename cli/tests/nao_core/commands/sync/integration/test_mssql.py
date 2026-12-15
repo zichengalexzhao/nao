@@ -125,8 +125,61 @@ def spec():
         schema_field="schema_name",
         another_schema="another",
         another_table="whatever",
+        routines={
+            "add_tax": (
+                "## function add_tax(@amount decimal(10,2))",
+                "**Returns:** `decimal(10,2)`",
+                "Adds tax to an amount",
+                "RETURN @amount * 1.2",
+            ),
+            "archive_orders": (
+                "## procedure archive_orders(@max_id int, @label nvarchar(20), @deleted int OUTPUT)",
+                "DELETE FROM dbo.orders WHERE id < @max_id",
+            ),
+            "recent_orders": (
+                "## function recent_orders()",
+                "**Returns:** `TABLE`",
+                "SELECT id FROM dbo.orders",
+            ),
+        },
+        # Longer than the 8,000 bytes a non-max column holds, to show the SQL is not cut off
+        short_lived_routine=(
+            f"CREATE PROCEDURE dbo.short_lived AS /* {'x' * 9000} */ SELECT 'short-lived body'",
+            "DROP PROCEDURE dbo.short_lived",
+        ),
     )
+
+
+@pytest.fixture
+def execute_only_config(db_config):
+    """A login that may run the routines of the test database but not read their SQL."""
+    user = f"nao_reader_{uuid.uuid4().hex[:8]}"
+    password = f"Reader-{uuid.uuid4().hex}"
+    master_conn = _pyodbc_conn("master")
+    db_conn = _pyodbc_conn(db_config.database)
+    try:
+        master_conn.execute(f"CREATE LOGIN [{user}] WITH PASSWORD = '{password}'")
+        db_conn.execute(f"CREATE USER [{user}] FOR LOGIN [{user}]")
+        db_conn.execute(f"GRANT SELECT, EXECUTE ON SCHEMA::dbo TO [{user}]")
+        yield db_config.model_copy(update={"user": user, "password": password})
+    finally:
+        db_conn.execute(f"DROP USER IF EXISTS [{user}]")
+        db_conn.close()
+        # The test's pooled session would otherwise block dropping its login
+        sessions = master_conn.execute("SELECT session_id FROM sys.dm_exec_sessions WHERE login_name = ?", user)
+        for session in sessions.fetchall():
+            master_conn.execute(f"KILL {session.session_id}")
+        master_conn.execute(f"DROP LOGIN [{user}]")
+        master_conn.close()
 
 
 class TestMssqlSyncIntegration(BaseSyncIntegrationTests):
     """Verify the sync pipeline produces correct output against a live MSSQL database."""
+
+    def test_unreadable_routine_keeps_its_signature(self, tmp_path_factory, execute_only_config, spec):
+        _, base = self._sync_routines(tmp_path_factory.mktemp("unreadable"), execute_only_config, spec)
+
+        content = (base / "routine=archive_orders" / "definition.md").read_text()
+        assert "## procedure archive_orders(@max_id int," in content
+        assert "The SQL is not readable" in content
+        assert "DELETE FROM dbo.orders" not in content

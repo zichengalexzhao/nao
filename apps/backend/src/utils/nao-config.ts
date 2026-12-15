@@ -45,7 +45,7 @@ import { resolveFileReferences, resolveProjectFile } from './nao-config-referenc
 import { readProjectFile } from './project-file';
 import { escapeRegExp } from './utils';
 
-const DATABASE_TEMPLATES = ['columns', 'preview', 'profiling', 'query_history', 'ai_summary'] as const;
+const DATABASE_TEMPLATES = ['columns', 'preview', 'profiling', 'query_history', 'ai_summary', 'routines'] as const;
 const DEFAULT_DATABASE_TEMPLATES = ['columns', 'preview'] as const;
 const MAX_SYNC_TEMPLATE_SIZE = 1024 * 1024;
 const SYNC_CONFIG_SECTIONS = ['databases', 'repos', 'notion', 'confluence', 'obsidian', 'semantic_layer'] as const;

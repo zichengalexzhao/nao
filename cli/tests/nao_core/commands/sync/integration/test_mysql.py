@@ -128,8 +128,49 @@ def spec(temp_database):
         schema_field="schema_name",
         another_schema=another_db,
         another_table="whatever",
+        routines={
+            "add_tax": (
+                "## function add_tax(amount decimal(10,2))",
+                "## procedure add_tax(OUT rate decimal(3,2))",
+                "**Returns:** `decimal(10,2)`",
+                "Adds tax to an amount",
+                "RETURN amount * 1.2",
+                "SET rate = 0.2",
+            ),
+            "archive_orders": (
+                "## procedure archive_orders(IN max_id int)",
+                "DELETE FROM orders WHERE id < max_id",
+            ),
+        },
+        short_lived_routine=(
+            "CREATE PROCEDURE short_lived() SELECT 'short-lived body'",
+            "DROP PROCEDURE short_lived",
+        ),
     )
+
+
+@pytest.fixture
+def execute_only_config(db_config):
+    """A login that may run the routines of the test database but not read their SQL."""
+    user = f"nao_reader_{uuid.uuid4().hex[:8]}"
+    password = f"Reader-{uuid.uuid4().hex}"
+    conn = _mysql_conn()
+    try:
+        conn.raw_sql(f"CREATE USER '{user}'@'%' IDENTIFIED BY '{password}'")
+        conn.raw_sql(f"GRANT SELECT, EXECUTE ON `{db_config.database}`.* TO '{user}'@'%'")
+        yield db_config.model_copy(update={"user": user, "password": password})
+    finally:
+        conn.raw_sql(f"DROP USER IF EXISTS '{user}'@'%'")
+        conn.disconnect()
 
 
 class TestMysqlSyncIntegration(BaseSyncIntegrationTests):
     """Verify the sync pipeline produces correct output against a live MySQL database."""
+
+    def test_unreadable_routine_keeps_its_signature(self, tmp_path_factory, execute_only_config, spec):
+        _, base = self._sync_routines(tmp_path_factory.mktemp("unreadable"), execute_only_config, spec)
+
+        content = (base / "routine=archive_orders" / "definition.md").read_text()
+        assert "## procedure archive_orders(IN max_id int)" in content
+        assert "The SQL is not readable" in content
+        assert "DELETE FROM orders" not in content

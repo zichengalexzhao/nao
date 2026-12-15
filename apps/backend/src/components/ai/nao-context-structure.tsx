@@ -66,7 +66,7 @@ export function NaoContextStructure({
 								type={'<database_type>'}/database={'<database_name>'}/schema={'<schema_name>'}/table=
 								{'<table_name>'}/
 							</Code>
-							. Inside each table folder:
+							.{templates?.includes('routines') && <RoutinesDescription />} Inside each table folder:
 							<Br />
 							<List indent={1}>
 								{[
@@ -138,6 +138,19 @@ function RulesDescription({ rulesInPrompt, rulesFile }: { rulesInPrompt: boolean
 		<>
 			<Code>{rulesFile}</Code> — project-wide rules. Its full content is already in the{' '}
 			<Bold>{USER_RULES_TITLE}</Bold> section of this prompt, so do not read the file.
+		</>
+	);
+}
+
+function RoutinesDescription() {
+	return (
+		<>
+			{' '}
+			Stored procedures and functions are in{' '}
+			<Code>
+				schema={'<schema_name>'}/routine={'<routine_name>'}/definition.md
+			</Code>
+			; read them to see how data is computed.
 		</>
 	);
 }

@@ -155,6 +155,29 @@ class TestCleanupStalePaths:
 
         assert removed == 0
 
+    def test_removes_dropped_routine_directory(self, db_path: Path):
+        schema_path = db_path / "schema=public"
+        (schema_path / "routine=add_tax").mkdir(parents=True)
+        (schema_path / "routine=dropped").mkdir()
+        state = _public_schema_state(db_path)
+        state.add_routine("public", "add_tax")
+
+        removed = cleanup_stale_paths(state)
+
+        assert removed == 1
+        assert [path.name for path in schema_path.iterdir()] == ["routine=add_tax"]
+
+    def test_keeps_routines_of_a_schema_that_could_not_be_listed(self, db_path: Path):
+        schema_path = db_path / "schema=billing"
+        (schema_path / "routine=add_tax").mkdir(parents=True)
+        (schema_path / "table=dropped").mkdir()
+        state = DatabaseSyncState(db_path=db_path, unlisted_routine_schemas={"billing"})
+
+        removed = cleanup_stale_paths(state)
+
+        assert removed == 1
+        assert [path.name for path in schema_path.iterdir()] == ["routine=add_tax"]
+
     def test_removes_table_with_files(self, db_path: Path):
         """Removes table directory including all files inside."""
         schema_path = db_path / "schema=public"

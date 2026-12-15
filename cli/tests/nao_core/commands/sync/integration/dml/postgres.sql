@@ -31,3 +31,12 @@ CREATE TABLE another.whatever (
 id INTEGER NOT NULL,
 price DOUBLE PRECISION NOT NULL
 );
+
+CREATE FUNCTION public.add_tax(amount NUMERIC) RETURNS NUMERIC LANGUAGE sql AS 'SELECT amount * 1.2';
+CREATE FUNCTION public.add_tax(amount NUMERIC, rate NUMERIC) RETURNS NUMERIC LANGUAGE sql AS 'SELECT amount * (1 + rate)';
+COMMENT ON FUNCTION public.add_tax(NUMERIC) IS 'Adds tax to an amount';
+CREATE PROCEDURE public.archive_orders(max_id INTEGER) LANGUAGE sql AS 'DELETE FROM public.orders WHERE id < max_id';
+
+-- Neither an aggregate nor an extension's functions are routines the project wrote
+CREATE AGGREGATE public.total(NUMERIC) (SFUNC = numeric_add, STYPE = NUMERIC);
+CREATE EXTENSION pgcrypto;

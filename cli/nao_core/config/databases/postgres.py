@@ -10,7 +10,7 @@ from nao_core.ui import ask_text
 if TYPE_CHECKING:
     from ibis import BaseBackend
 
-from .base import DatabaseConfig
+from .base import DatabaseConfig, Routine
 from .context import DatabaseContext
 from .ssh_tunnel import SSHTunnelConfig, connect_through_ssh_tunnel
 
@@ -146,6 +146,29 @@ class PostgresConfig(DatabaseConfig):
 
     def create_context(self, conn: BaseBackend, schema: str, table_name: str) -> PostgresDatabaseContext:
         return PostgresDatabaseContext(conn, schema, table_name)
+
+    def get_routines(self, conn: BaseBackend, schema: str) -> list[Routine]:
+        # Extension members (deptype 'e') and aggregates are not logic the project wrote.
+        query = f"""
+            SELECT
+                p.proname,
+                CASE p.prokind WHEN 'p' THEN 'procedure' ELSE 'function' END,
+                pg_catalog.pg_get_function_arguments(p.oid),
+                pg_catalog.pg_get_function_result(p.oid),
+                pg_catalog.obj_description(p.oid, 'pg_proc'),
+                pg_catalog.pg_get_functiondef(p.oid)
+            FROM pg_catalog.pg_proc p
+            JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = '{schema.replace("'", "''")}'
+              AND p.prokind <> 'a'
+              AND NOT EXISTS (
+                  SELECT 1 FROM pg_catalog.pg_depend d
+                  WHERE d.classid = 'pg_catalog.pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e'
+              )
+            ORDER BY p.proname, 3
+        """
+        rows = conn.raw_sql(query).fetchall()  # type: ignore[union-attr]
+        return [Routine(*row) for row in rows]
 
     def _default_query_history_sql(self, days: int) -> str | None:
         return "SELECT query AS query_text FROM pg_stat_statements WHERE calls > 0 LIMIT 10000"

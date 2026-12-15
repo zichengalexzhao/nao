@@ -177,6 +177,17 @@ describe('SystemPrompt context structure', () => {
 		expect(markdown).not.toContain('`ai_summary.md`');
 	});
 
+	it.each([
+		{ templates: undefined, isNamed: false },
+		{ templates: [], isNamed: false },
+		{ templates: ['columns'], isNamed: false },
+		{ templates: ['columns', 'routines'], isNamed: true },
+	])('names the routine folders only when templates include routines: $templates', ({ templates, isNamed }) => {
+		const markdown = renderToMarkdown(SystemPrompt({ templates, internalSkills: [] }));
+
+		expect(markdown.includes('routine=<routine_name>/definition.md')).toBe(isNamed);
+	});
+
 	it('references only visible source files from the ai_summary description', () => {
 		const bothVisible = getTemplateLine(
 			renderToMarkdown(SystemPrompt({ templates: ['ai_summary', 'columns', 'profiling'], internalSkills: [] })),

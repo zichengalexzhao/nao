@@ -11,7 +11,7 @@ from nao_core.ui import ask_select, ask_text
 if TYPE_CHECKING:
     from ibis import BaseBackend
 
-from .base import DatabaseConfig
+from .base import DatabaseConfig, Routine
 from .context import DatabaseContext
 from .fabric import FabricAuthMode, FabricConfig, _detect_fabric_driver
 from .ssh_tunnel import SSHTunnelConfig, connect_through_ssh_tunnel
@@ -270,6 +270,46 @@ class MssqlConfig(DatabaseConfig):
     def create_context(self, conn: BaseBackend, schema: str, table_name: str) -> MssqlDatabaseContext:
         return MssqlDatabaseContext(conn, schema, table_name)
 
+    def get_routines(self, conn: BaseBackend, schema: str) -> list[Routine]:
+        # SQL Server installs its diagram procedures as user objects, marked only by this extended property.
+        query = f"""
+            SELECT
+                o.name,
+                CASE WHEN o.type IN ('P', 'PC') THEN 'procedure' ELSE 'function' END,
+                STUFF((
+                    SELECT ', ' + p.name + ' ' + {_mssql_type_sql("p")} + CASE p.is_output WHEN 1 THEN ' OUTPUT' ELSE '' END
+                    FROM sys.parameters p
+                    WHERE p.object_id = o.object_id AND p.parameter_id > 0
+                    ORDER BY p.parameter_id
+                    FOR XML PATH(''), TYPE
+                ).value('.', 'nvarchar(max)'), 1, 2, ''),
+                CASE
+                    WHEN o.type IN ('IF', 'TF', 'FT') THEN 'TABLE'
+                    ELSE (
+                        SELECT {_mssql_type_sql("r")}
+                        FROM sys.parameters r
+                        WHERE r.object_id = o.object_id AND r.parameter_id = 0
+                    )
+                END,
+                CAST(e.value AS nvarchar(max)),
+                m.definition
+            FROM sys.objects o
+            JOIN sys.schemas s ON s.schema_id = o.schema_id
+            LEFT JOIN sys.sql_modules m ON m.object_id = o.object_id
+            LEFT JOIN sys.extended_properties e
+                ON e.class = 1 AND e.major_id = o.object_id AND e.minor_id = 0 AND e.name = 'MS_Description'
+            WHERE s.name = '{schema.replace("'", "''")}'
+              AND o.type IN ('P', 'PC', 'FN', 'IF', 'TF', 'FS', 'FT')
+              AND o.is_ms_shipped = 0
+              AND NOT EXISTS (
+                  SELECT 1 FROM sys.extended_properties d
+                  WHERE d.class = 1 AND d.major_id = o.object_id AND d.name = 'microsoft_database_tools_support'
+              )
+            ORDER BY o.name
+        """
+        rows = conn.raw_sql(query).fetchall()  # type: ignore[union-attr]
+        return [Routine(*row) for row in rows]
+
     def check_connection(self) -> tuple[bool, str]:
         """Test connectivity to MSSQL."""
         conn = None
@@ -289,3 +329,19 @@ class MssqlConfig(DatabaseConfig):
         finally:
             if conn is not None:
                 conn.disconnect()
+
+
+def _mssql_type_sql(parameter: str) -> str:
+    """The declared type of a sys.parameters row, with the size SQL Server keeps in separate columns."""
+    name = f"TYPE_NAME({parameter}.user_type_id)"
+    length = f"{parameter}.max_length"
+    return f"""({name} + CASE
+        WHEN {name} IN ('decimal', 'numeric')
+            THEN '(' + CAST({parameter}.precision AS varchar(3)) + ',' + CAST({parameter}.scale AS varchar(3)) + ')'
+        WHEN {name} IN ('char', 'varchar', 'nchar', 'nvarchar', 'binary', 'varbinary')
+            THEN '(' + CASE
+                WHEN {length} = -1 THEN 'max'
+                ELSE CAST({length} / CASE WHEN {name} IN ('nchar', 'nvarchar') THEN 2 ELSE 1 END AS varchar(5))
+            END + ')'
+        ELSE ''
+    END)"""

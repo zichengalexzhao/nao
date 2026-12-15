@@ -60,7 +60,7 @@ Per database in the yaml, set:
 templates: [columns, preview]
 ```
 
-Valid values are `columns`, `preview`, `profiling`, `query_history`, and `ai_summary`; the default is `[columns, preview]`. `profiling` and `query_history` are opt-in, and `query_history` requires BigQuery, Snowflake, Postgres, Redshift, Databricks, or a custom `query_history_sql`.
+Valid values are `columns`, `preview`, `profiling`, `query_history`, `ai_summary`, and `routines`; the default is `[columns, preview]`. `profiling` and `query_history` are opt-in, and `query_history` requires BigQuery, Snowflake, Postgres, Redshift, Databricks, or a custom `query_history_sql`. `routines` is opt-in too: it writes the SQL of stored procedures and functions (Postgres, MySQL and SQL Server only), which may hold secrets.
 
 **Don't use `accessors` — deprecated** (renamed to `templates`).
 

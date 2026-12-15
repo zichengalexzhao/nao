@@ -128,6 +128,24 @@ def spec():
         schema_field="schema_name",
         another_schema="another",
         another_table="whatever",
+        routines={
+            "add_tax": (
+                "## function add_tax(amount numeric)",
+                "## function add_tax(amount numeric, rate numeric)",
+                "**Returns:** `numeric`",
+                "Adds tax to an amount",
+                "SELECT amount * 1.2",
+                "SELECT amount * (1 + rate)",
+            ),
+            "archive_orders": (
+                "## procedure archive_orders(IN max_id integer)",
+                "DELETE FROM public.orders WHERE id < max_id",
+            ),
+        },
+        short_lived_routine=(
+            "CREATE FUNCTION public.short_lived() RETURNS TEXT LANGUAGE sql AS $$SELECT 'short-lived body'$$",
+            "DROP FUNCTION public.short_lived()",
+        ),
     )
 
 

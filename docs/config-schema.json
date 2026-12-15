@@ -52,7 +52,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -246,7 +246,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -484,7 +484,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -778,7 +778,7 @@
 		},
 		"DatabaseTemplate": {
 			"description": "Available default templates for database sync.",
-			"enum": ["columns", "preview", "profiling", "ai_summary", "query_history"],
+			"enum": ["columns", "preview", "profiling", "ai_summary", "query_history", "routines"],
 			"title": "DatabaseTemplate",
 			"type": "string"
 		},
@@ -834,7 +834,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -1079,7 +1079,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -1283,7 +1283,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -1511,7 +1511,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -1969,7 +1969,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -2101,7 +2101,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -2329,7 +2329,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -2537,7 +2537,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -2720,7 +2720,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -3133,7 +3133,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -3666,7 +3666,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -3916,7 +3916,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -4083,7 +4083,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
@@ -4482,7 +4482,7 @@
 					"type": "integer"
 				},
 				"templates": {
-					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default.",
+					"description": "Which default templates to render per table (e.g., ['columns', 'preview', 'profiling', 'query_history', 'ai_summary']). Defaults to ['columns', 'preview']; an empty list uses this default. 'routines' adds procedure and function SQL (Postgres, MySQL, SQL Server), which may hold secrets and is readable by groups limited only by column.",
 					"items": {
 						"$ref": "#/$defs/DatabaseTemplate"
 					},
